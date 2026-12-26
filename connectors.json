@@ -1,0 +1,9 @@
+{
+  "azure": { "title": "Azure Update Manager", "url": "http://127.0.0.1:4100/azure/mcp", "readTokenEnv": "SAMPLE_READ_TOKEN", "writeTokenEnv": "SAMPLE_WRITE_TOKEN" },
+  "defender": { "title": "Microsoft Defender", "url": "http://127.0.0.1:4100/defender/mcp", "readTokenEnv": "SAMPLE_READ_TOKEN" },
+  "wiz": { "title": "Wiz", "url": "http://127.0.0.1:4100/wiz/mcp", "readTokenEnv": "SAMPLE_READ_TOKEN" },
+  "siem": { "title": "SIEM", "url": "http://127.0.0.1:4100/siem/mcp", "readTokenEnv": "SAMPLE_READ_TOKEN" },
+  "intel": { "title": "Vendor advisories", "url": "http://127.0.0.1:4100/intel/mcp", "readTokenEnv": "SAMPLE_READ_TOKEN" },
+  "ticketing": { "title": "Ticketing", "url": "http://127.0.0.1:4100/ticketing/mcp", "readTokenEnv": "SAMPLE_READ_TOKEN", "writeTokenEnv": "SAMPLE_WRITE_TOKEN" },
+  "cisa": { "title": "CISA known exploited list", "live": true, "url": "http://127.0.0.1:4100/cisa/mcp", "readTokenEnv": "SAMPLE_READ_TOKEN" }
+}

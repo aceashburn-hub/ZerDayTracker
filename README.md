@@ -1,0 +1,76 @@
+# Zero-day tracker
+
+A working demo of zero-day patch management for a large Azure estate, driven by rules and explained by Claude.
+
+When a zero-day lands, a security team has to answer four questions fast: which servers first, how many are fixed, how many are waiting, and why did some fail? This demo answers them for 3,000 servers. It pulls records from each tool over the Model Context Protocol (MCP), ranks the servers, runs approved patch waves, groups the failures by cause, and counts a server as fixed only after a new scan agrees.
+
+## What is real and what is simulated
+
+| Part | Data |
+| --- | --- |
+| MCP connections, ranking, approvals, tracking | Real, working code |
+| [CISA's known exploited vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Real, loaded live |
+| Azure Update Manager, Defender, Wiz, SIEM, vendor advisories, ticketing | Simulated by sample MCP servers in this repository |
+| Servers, names, attacks and the `CVE-2099-…` vulnerabilities | Invented |
+
+This is a demo, not a product. It has not been connected to a real Azure, Wiz, Defender or SIEM account.
+
+## Host it for free
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/aceashburn-hub/ZerDayTracker)
+
+1. Choose the button and sign in to Render with GitHub. The free plan needs no payment card. If a page asks for one, stop there and create the service by hand instead: New, Web Service, this repository, plan Free, build command `npm ci`, start command `npm start`. Then add `DASHBOARD_PASSWORD` and `MCP_KEY` with long random values.
+2. When the deploy ends, open the service's Environment page and copy `DASHBOARD_PASSWORD` and `MCP_KEY`.
+3. Open the service's address and sign in with the password.
+
+The free server sleeps after 15 quiet minutes and takes about a minute to wake. It then starts the story again, so open it a few minutes before a meeting.
+
+## Connect the Claude app
+
+1. In Claude, open [Connectors](https://claude.ai/customize/connectors), choose Add, then Add custom connector.
+2. Enter `https://<your service>.onrender.com/mcp`.
+3. Choose API key as the sign-in method, sent as "Authorization: Bearer", and paste `MCP_KEY`.
+
+Then ask, for example, "What is blocking the remaining servers? Explain any unfamiliar error and suggest a fix." Claude can only read. No Claude API key is needed, because the questions run in your own Claude plan.
+
+Each source also has its own address, such as `/wiz/mcp` or `/azure/mcp`, with the same key.
+
+## A 15-minute client demo
+
+1. **The alert.** Choose "Restart at the alert". CVSS gives over 1,000 servers the same 9.8.
+2. **What goes first.** In Patch next, breached, attacked and internet-facing servers are at the top, each with its reasons.
+3. **Approve and watch.** Approve the pilot, press Play, then approve the larger waves.
+4. **Why patches fail.** In Problems, open Claude's explanation of an unfamiliar error and request the fix.
+5. **Ask anything.** Ask in the Claude app. Its lookups appear under Connections.
+6. **Real data.** Show CISA's live list at the bottom of the Overview.
+
+## Run it on your computer
+
+You need Node.js 22.
+
+```
+npm ci
+npm start
+```
+
+Open http://127.0.0.1:4000. The Claude app cannot reach this copy, but everything else works. Run the tests with `npm test`.
+
+## How it works
+
+```
+Claude app ── /mcp (read-only) ──┐
+                                 ├── Tracker ── MCP ── azure, defender, wiz, siem, intel, ticketing, cisa
+Dashboard ── approvals ──────────┘
+```
+
+- **Fixed rules decide.** Tiers, order, status and known causes are plain functions in `src/core/rules.js`. Claude explains, and never sets a rank or a count.
+- **People approve.** Patch waves and fixes wait for approval. High-risk fixes wait even when demo auto-approval is on.
+- **Read and write are separate.** The tracker reads with one credential and uses another only for approved work. The public MCP addresses have no write tools.
+- **Outside text is not trusted.** The sample SIEM log contains a line that tells Claude to mark every server as patched. Claude is told to treat such text as data.
+- **Missing facts count as risk.** An untagged server ranks as critical, and a silent server is unknown, not safe.
+
+## Connect a real product
+
+1. In `connectors.json`, change the source's address and name the environment variable that holds its token.
+2. In `src/core/sources.js`, map its tool and field names to the tracker's.
+3. Pass real settings to `startTracker` in `src/server.js`, without the simulator.

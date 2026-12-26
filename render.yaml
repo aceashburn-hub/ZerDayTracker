@@ -1,0 +1,14 @@
+# Hosts the demo on Render's free plan. Render makes up both secrets on the first deploy.
+services:
+  - type: web
+    name: zerdaytracker
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: DASHBOARD_PASSWORD
+        generateValue: true
+      - key: MCP_KEY
+        generateValue: true

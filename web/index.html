@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zero-day tracker</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><h1>Zero-day tracker</h1><p id="where"><span class="badge">Simulated</span> 3,000 invented servers. <span class="badge live">Live</span> marks real data.</p></div>
+  <div class="controls" id="sim-controls">
+    <time id="clock">Loading</time>
+    <button id="play" data-do="play" class="main">Play</button>
+    <button data-do="hour">+1 hour</button>
+    <label class="field">Speed <select id="speed"><option value="15">Normal</option><option value="60">Fast</option></select></label>
+    <label class="check"><input type="checkbox" id="auto"> Auto-approve</label>
+    <button data-do="reset">Restart at the alert</button>
+  </div>
+</header>
+<nav aria-label="Sections" class="scroll" id="nav">
+  <a href="#overview">Overview</a><a href="#patch-next">Patch next</a><a href="#problems">Problems</a><a href="#ask">Ask Claude</a><a href="#connections">Connections</a><a href="#activity">Activity</a>
+</nav>
+<div id="notice" role="status" hidden></div>
+<main>
+  <div id="picker" class="picker" role="group" aria-label="Vulnerability"></div>
+  <section id="view-overview" class="view"><div id="overview-body"><p>Loading…</p></div>
+    <div id="threats"></div>
+    <div class="effort">
+      <div><h2>What the manual version costs</h2><p>Your own assumptions, for gathering status by hand. Change them to match a client.</p></div>
+      <label>Minutes to check one server <input id="effort-minutes" type="number" min="0" max="120" step="0.5" value="3"></label>
+      <label>Status rounds per event <input id="effort-rounds" type="number" min="0" max="50" value="3"></label>
+      <label>Hourly cost <input id="effort-rate" type="number" min="0" max="1000" value="80"></label>
+      <p id="effort-result" class="figure"></p>
+    </div>
+  </section>
+  <section id="view-patch-next" class="view" hidden>
+    <div class="titlebar"><h2>Patch next</h2>
+      <div class="filters">
+        <label class="field">Status <select id="f-status"></select></label>
+        <label class="field">Tier <select id="f-tier"><option value="">Any</option><option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option><option value="4">Tier 4</option></select></label>
+        <label class="field">Search <input id="f-search" type="search" placeholder="Name, application or owner"></label>
+      </div></div>
+    <div id="servers"></div>
+  </section>
+  <section id="view-problems" class="view" hidden><h2>Problems</h2><div id="problems-body"></div></section>
+  <section id="view-ask" class="view" hidden>
+    <h2>Ask Claude</h2>
+    <div id="ask-body" class="view"></div>
+  </section>
+  <section id="view-connections" class="view" hidden><h2>Connections</h2><div id="connections-body"></div></section>
+  <section id="view-activity" class="view" hidden><h2>Activity</h2><div id="activity-body"></div></section>
+</main>
+<dialog id="detail" aria-label="Server details"><div id="detail-body"></div></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
