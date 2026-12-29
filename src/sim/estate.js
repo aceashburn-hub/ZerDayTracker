@@ -58,7 +58,7 @@ export function buildEstate({ size = 3000, seed = 7 } = {}) {
       tags,
       // Hidden from every tool. Tools only report the symptoms.
       hidden: {
-        web, relay: web && random() < 0.16,
+        web, formsAuth: web && random() < 0.16,
         fault: pick(random, sql ? [...SQL_FAULTS, ...FAULTS] : FAULTS),
         scanOffset: (i % 48) * 5,
       },
@@ -86,30 +86,35 @@ function pickIndex(random, shares) {
   return shares.length - 1;
 }
 
-// Three invented vulnerabilities. The CVE year 2099 makes it plain that they are not real.
+// Real vulnerabilities, checked on 29 December 2026 against Microsoft's CVE records and update pages and CISA's list.
+// Only the servers they are placed on are invented. Which servers are affected, attacked or patched says nothing about any real system.
+const guide = cve => `https://msrc.microsoft.com/update-guide/vulnerability/${cve}`;
+const byOs = updates => s => updates.find(u => s.os === u.product).kb;
+const DOTNET = [{ product: 'Windows Server 2019', kb: 'KB5137290' }, { product: 'Windows Server 2022', kb: 'KB5137287' }, { product: 'Windows Server 2025', kb: 'KB5137282' }];
+const SQL = [{ product: 'SQL Server 2019', kb: 'KB5136060' }, { product: 'SQL Server 2022', kb: 'KB5133578' }];
+const IIS = [{ product: 'Windows Server 2019', kb: 'KB5143582' }, { product: 'Windows Server 2022', kb: 'KB5143584' }, { product: 'Windows Server 2025', kb: 'KB5143580' }];
+
 export const VULNERABILITIES = [
   {
-    cve: 'CVE-2099-10001', title: 'Windows web service remote code execution', cvss: 9.8,
-    automatable: true, impact: 'total', kevFrom: 0, patchFrom: 0, kb: 'KB9900101',
-    products: 'Windows Server 2019 and 2022 with the web service enabled',
-    workaround: null,
-    text: 'A remote attacker can run code by sending a crafted web request. No sign-in is needed. Attacks have been seen. Install KB9900101 and restart the server.',
-    affects: s => s.hidden.web && s.os !== 'Windows Server 2025',
+    cve: 'CVE-2026-142748', title: '.NET Framework remote code execution', cvss: 9.8, automatable: true, impact: 'total',
+    publishedAt: '2026-12-08T16:00:00Z', cisaAdded: '2026-12-09', cisaDue: '2026-12-12', source: guide('CVE-2026-142748'),
+    products: 'ASP.NET applications on .NET Framework, on Windows Server 2019, 2022 and 2025',
+    text: 'Code injection in the ASP.NET dynamic compilation pipeline. An attacker can run code with a crafted web request, without signing in. CISA lists it as exploited, including in ransomware attacks. Install the .NET Framework update for the server\'s Windows version.',
+    updates: DOTNET, kbFor: byOs(DOTNET), affects: s => s.hidden.web,
   },
   {
-    cve: 'CVE-2099-10002', title: 'SQL Server elevation of privilege', cvss: 8.8,
-    automatable: false, impact: 'total', kevFrom: 360, patchFrom: 0, kb: 'KB9900202',
+    cve: 'CVE-2026-134102', title: 'SQL Server elevation of privilege', cvss: 8.8, automatable: false, impact: 'total',
+    publishedAt: '2026-12-08T16:00:00Z', cisaAdded: null, cisaDue: null, source: guide('CVE-2026-134102'),
     products: 'SQL Server 2019 and 2022',
-    workaround: null,
-    text: 'A signed-in user can gain full control of the database server. Install KB9900202. For availability groups, patch the secondary replica first.',
-    affects: s => s.role === 'SQL Server',
+    text: 'A heap-based buffer overflow lets a signed-in user gain higher privileges over the network. It is not on CISA\'s exploited list. The updates listed are for SQL Server 2019 CU32 and SQL Server 2022 CU28.',
+    updates: SQL, kbFor: s => SQL.find(u => u.product === s.sqlVersion).kb, affects: s => s.role === 'SQL Server',
   },
   {
-    cve: 'CVE-2099-10003', title: 'Web relay module memory disclosure', cvss: 9.1,
-    automatable: false, impact: 'partial', kevFrom: 0, patchFrom: 1440, kb: 'KB9900303',
-    products: 'Windows Server with the optional web relay module',
-    workaround: { action: 'disable_relay', label: 'Turn off the web relay module' },
-    text: 'An attacker can read memory from the web relay module. Attacks have been seen and no fix is available yet. Until a fix is released, turn off the module.',
-    affects: s => s.hidden.relay,
+    // Published during the event, on its second day.
+    cve: 'CVE-2026-105519', title: 'IIS remote code execution', cvss: 8.1, automatable: false, impact: 'total',
+    publishedAt: '2026-12-10T16:00:00Z', cisaAdded: '2026-12-10', cisaDue: '2026-12-13', source: guide('CVE-2026-105519'),
+    products: 'IIS sites that use ASP.NET Forms authentication with access rules in configuration, on Windows Server 2019, 2022 and 2025',
+    text: 'IIS resolves some paths wrongly, so an attacker who has not signed in can get past access rules and run code. It needs ASP.NET Forms authentication with access rules in configuration. CISA lists it as exploited. Install the out-of-band Windows update. The .NET Framework update for CVE-2026-142748 does not fix it.',
+    updates: IIS, kbFor: byOs(IIS), affects: s => s.hidden.formsAuth,
   },
 ];

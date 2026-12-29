@@ -29,8 +29,8 @@ const choices = {};
 const VIEWS = ['overview', 'patch-next', 'problems', 'connections', 'activity'];
 const view = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview');
 
-let start;
-const when = t => { const m = Math.round((Date.parse(t) - start) / 60000); const d = new Date(t); return state.simulated ? `Day ${Math.floor((m + 480) / 1440) + 1}, ${d.toISOString().slice(11, 16)}` : d.toLocaleString(); };
+const day = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const when = t => (state.simulated ? `${day(t)}, ${new Date(t).toISOString().slice(11, 16)}` : new Date(t).toLocaleString());
 let noticeTimer;
 function say(text) { $('notice').textContent = text; $('notice').hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { $('notice').hidden = true; }, 7000); }
 
@@ -38,14 +38,13 @@ async function refresh() {
   state = await call('state', { cve });
   if (state.loading) return;
   cve = state.summary.cve;
-  start = Date.parse(state.summary.publishedAt);
   await render();
 }
 
 async function render() {
   const s = state;
   $('sim-controls').hidden = !s.simulated;
-  $('clock').textContent = when(s.now);
+  $('clock').textContent = `${when(s.now)}${s.simulated ? ' UTC' : ''}`;
   $('play').textContent = playing ? 'Pause' : 'Play';
   $('auto').checked = s.autoApprove;
   for (const a of $('nav').children) {
@@ -69,7 +68,8 @@ function overview() {
   draw('overview-body', h`
   <div class="stage"><div>
     <p class="finding">${n(c.verified)} of ${n(v.affected)} servers verified fixed</p>
-    <p class="soft">${v.patch ? `${v.patch.kb} released ${when(v.patch.releasedAt)}.` : `No patch exists yet. ${n(v.workaroundApplied)} servers have the workaround.`} ${v.knownExploited ? 'Attackers are using this flaw.' : 'No known attacks yet.'} ${v.overdue ? `${plural(v.overdue, 'server')} past deadline.` : ''}</p>
+    <p class="soft">${v.knownExploited ? `CISA lists this flaw as exploited${v.cisaDue ? `, with a deadline of ${day(v.cisaDue)}` : ''}.` : 'CISA does not list this flaw as exploited.'} ${v.overdue ? `${plural(v.overdue, 'server')} past deadline.` : ''}</p>
+    <p class="soft">${v.patch ? `Updates released ${day(v.patch.releasedAt)}: ${v.patch.updates.map(u => `${u.kb} (${u.product})`).join(', ')}.` : 'No patch exists yet.'} ${v.source && h`<a href="${v.source}" target="_blank" rel="noreferrer">Microsoft’s page for ${v.cve}</a>`}</p>
     <div class="chart" id="chart"></div>
     <div class="statuses">${Object.entries(state.statuses).filter(([k]) => c[k]).map(([k, label]) => h`<button data-do="status" data-id="${k}">${swatch(colour[k])}<span>${label}</span><b>${n(c[k])}</b></button>`)}</div>
   </div>
@@ -97,7 +97,7 @@ async function threats() {
   try {
     const t = await call('threats');
     draw('threats', h`<div class="titlebar"><h2>Real Microsoft flaws that attackers are using now</h2><span class="badge live">Live</span></div>
-      <p class="soft">From <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noreferrer">CISA’s public list</a>, version ${t.catalogVersion}. These are separate from the simulated servers above.</p>
+      <p class="soft">From <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noreferrer">CISA’s public list</a>, version ${t.catalogVersion}. Some of them also appear in the demo above, on simulated servers.</p>
       <table class="stack"><thead><tr><th>Vulnerability</th><th>What it is</th><th>Added</th><th>CISA deadline</th></tr></thead><tbody>${t.vulnerabilities.map(v => h`<tr><td class="keep" data-l="ID">${v.cve}</td><td data-l="What"><span><b>${v.name}</b>${v.ransomware && h`<br><small>Used in ransomware attacks</small>`}</span></td><td class="keep" data-l="Added">${v.added}</td><td class="keep" data-l="Deadline">${v.due}</td></tr>`)}</tbody></table>`);
   } catch (error) { threats.loaded = false; draw('threats', h`<p class="soft">CISA’s live list could not be loaded just now: ${error.message}</p>`); }
 }
@@ -151,7 +151,7 @@ async function servers() {
   if (offset && !rows.length) { offset = 0; return servers(); }
   draw('servers', !total ? h`<p>No servers match these filters.</p>` : h`<table class="stack"><thead><tr><th>Order</th><th>Server</th><th>Why it ranks here</th><th>Status</th><th>Due</th></tr></thead><tbody>
     ${rows.map(r => h`<tr><td class="num" data-l="Order">${n(r.rank)}</td><td data-l="Server"><span><button class="link" data-do="server" data-id="${r.serverId}">${r.name}</button><br><small>${r.application}, ${r.environment}</small></span></td>
-      <td data-l="Why"><span><b>Tier ${r.tier}.</b> ${r.reasons.join('. ')}.</span></td><td data-l="Status"><span>${status(r.status, r.statusLabel)}${r.problem && h`<br><small>${r.problem}${r.fixing ? '. Fix running' : ''}</small>`}${r.workaround && h`<br><small>Workaround applied</small>`}</span></td><td data-l="Due">${r.due ? when(r.due) : 'Normal cycle'}</td></tr>`)}</tbody></table>
+      <td data-l="Why"><span><b>Tier ${r.tier}.</b> ${r.reasons.join('. ')}.</span></td><td data-l="Status"><span>${status(r.status, r.statusLabel)}${r.problem && h`<br><small>${r.problem}${r.fixing ? '. Fix running' : ''}</small>`}</span></td><td data-l="Due">${r.due ? when(r.due) : 'Normal cycle'}</td></tr>`)}</tbody></table>
     <div class="pager"><button data-do="page" data-id="-25" ${offset ? '' : new Raw('disabled')}>Previous</button><span>${n(offset + 1)} to ${n(offset + rows.length)} of ${n(total)}</span><button data-do="page" data-id="25" ${offset + 25 < total ? '' : new Raw('disabled')}>Next</button></div>`);
 }
 
@@ -170,7 +170,7 @@ function problems() {
         : g.known ? h`<p>This is a known cause. Suggested fix: ${g.fix ? lowerFirst(state.fixes[g.fix].label) : 'check the server by hand'}.</p>` : h`<p>This error is not in the table of known causes. Let Claude read it, or choose a fix yourself.</p>`}
       ${!e && g.saved && h`<div class="actions"><button data-do="explain" data-id="${g.id}">Show Claude’s explanation</button></div>`}
       ${g.proposal ? h`<div class="actions"><button class="main" data-do="approve" data-id="${g.proposal}">Approve ${g.proposal}</button><button data-do="reject" data-id="${g.proposal}">Reject</button></div>`
-        : g.fixing < g.servers && h`<div class="actions"><label class="field">Fix <select data-choice="${g.id}"><option value="">Choose</option>${Object.entries(state.fixes).filter(([, f]) => !f.workaround).map(([id, f]) => h`<option value="${id}" ${id === chosen ? new Raw('selected') : ''}>${f.label}</option>`)}</select></label><button data-do="fix" data-id="${g.id}">Request approval</button></div>`}
+        : g.fixing < g.servers && h`<div class="actions"><label class="field">Fix <select data-choice="${g.id}"><option value="">Choose</option>${Object.entries(state.fixes).map(([id, f]) => h`<option value="${id}" ${id === chosen ? new Raw('selected') : ''}>${f.label}</option>`)}</select></label><button data-do="fix" data-id="${g.id}">Request approval</button></div>`}
     </div></article>`;
   })}`);
 }

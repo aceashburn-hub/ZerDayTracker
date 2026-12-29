@@ -86,7 +86,6 @@ export const FIXES = {
   failover_replica: { label: 'Fail over to the secondary replica', who: 'automation', risk: 'high' },
   fix_wsus_route: { label: 'Restore the route to the update server', who: 'Network team', risk: 'medium' },
   allow_publisher: { label: 'Allow the new publisher certificate', who: 'Endpoint security team', risk: 'high' },
-  disable_relay: { label: 'Turn off the web relay module', who: 'automation', risk: 'medium', workaround: true },
 };
 
 /** Reasons are a fixed list, so visitors to an open demo cannot post their own text. */

@@ -11,7 +11,18 @@ When a zero-day lands, a security team has to answer four questions fast: which 
 | MCP connections, ranking, approvals, tracking | Real, working code |
 | [CISA's known exploited vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Real, loaded live |
 | Azure Update Manager, Defender, Wiz, SIEM, vendor advisories, ticketing | Simulated by sample MCP servers in this repository |
-| Servers, names, attacks and the `CVE-2099-…` vulnerabilities | Invented |
+| The three vulnerabilities, with their scores, updates and dates | Real, copied from Microsoft and CISA on December 29, 2026 |
+| Servers, names, attacks, scans and patch results | Invented |
+
+The demo replays the week of December 8, 2026:
+
+| Vulnerability | CVSS | On CISA's exploited list | Updates in the demo |
+| --- | --- | --- | --- |
+| [CVE-2026-142748](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748), .NET Framework | 9.8 | Added December 9 | [KB5137290](https://support.microsoft.com/kb/5137290), [KB5137287](https://support.microsoft.com/kb/5137287), [KB5137282](https://support.microsoft.com/kb/5137282) |
+| [CVE-2026-134102](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-134102), SQL Server | 8.8 | No | [KB5136060](https://support.microsoft.com/en-us/servicing/sql/sql-server-2019/cumulative-update/kb5136060-cu32-gdr-december-2026), [KB5133578](https://support.microsoft.com/en-us/servicing/sql/sql-server-2022/cumulative-update/kb5133578-cu28-gdr-december-2026) |
+| [CVE-2026-105519](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-105519), IIS | 8.1 | Added December 10 | [KB5143582](https://support.microsoft.com/kb/5143582), [KB5143584](https://support.microsoft.com/kb/5143584), [KB5143580](https://support.microsoft.com/kb/5143580) |
+
+The clock starts on December 9 at 08:00 UTC. The IIS flaw appears on December 10 at 16:00, when Microsoft published it. The error messages, and which servers fail, are invented and do not describe these updates.
 
 This is a demo, not a product. It has not been connected to a real Azure, Wiz, Defender or SIEM account.
 
@@ -51,8 +62,9 @@ Each source also has its own address, such as `/wiz/mcp` or `/azure/mcp`, with t
 2. **What goes first.** In Patch next, breached, attacked and internet-facing servers are at the top, each with its reasons.
 3. **Approve and watch.** Approve the pilot, press Play, then approve the larger waves.
 4. **Why patches fail.** In Problems, open Claude's explanation of an unfamiliar error and request the fix.
-5. **Ask anything.** Ask in the Claude app. Its lookups appear under Connections.
-6. **Real data.** Show CISA's live list at the bottom of the Overview.
+5. **A second zero-day.** Play on to December 10 at 16:00. The IIS flaw arrives a day into the event, with its own ranking and pilot.
+6. **Ask anything.** Ask in the Claude app. Its lookups appear under Connections.
+7. **Real data.** Show CISA's live list at the bottom of the Overview.
 
 ## Run it on your computer
 

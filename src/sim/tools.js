@@ -4,6 +4,7 @@ import { iso } from './world.js';
 const PAGE = 1000;
 export const LIMIT = { type: 'integer', description: 'Rows per page, 1 to 1000' };
 const str = { type: 'string' };
+const kbs = { type: 'array', items: str, maxItems: 10 };
 const ids = { type: 'array', items: { type: 'string' }, maxItems: 500 };
 const input = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 export const paged = (key, rows, { cursor, limit = PAGE }) => {
@@ -14,7 +15,7 @@ export const paged = (key, rows, { cursor, limit = PAGE }) => {
   return { [key]: rows.slice(from, from + limit), total: rows.length, ...(more && { nextCursor: String(from + limit) }) };
 };
 const affected = (world, cve) => {
-  const vuln = world.vulns.find(v => v.cve === cve);
+  const vuln = world.published().find(v => v.cve === cve);
   if (!vuln) throw new Error(`Unknown vulnerability ${cve}`);
   return world.servers.filter(s => world.truth.has(`${cve}|${s.id}`));
 };
@@ -25,13 +26,13 @@ export const CONNECTORS = {
     tools: [
       { name: 'list_servers', readOnly: true, description: 'List virtual machines with their power state and tags.', inputSchema: input({ cursor: str, limit: LIMIT }),
         run: (w, a) => paged('servers', w.servers.map(({ hidden, ...s }) => s), a) },
-      { name: 'list_patch_runs', readOnly: true, description: 'Latest installation result per machine for one update.', inputSchema: input({ kb: str, cursor: str, limit: LIMIT }, ['kb']),
-        run: (w, a) => paged('runs', [...w.runs.values()].filter(r => r.kb === a.kb).map(({ start, end, finished, completed, ...r }) => ({
+      { name: 'list_patch_runs', readOnly: true, description: 'Latest installation result per machine for the listed updates.', inputSchema: input({ kbs, cursor: str, limit: LIMIT }, ['kbs']),
+        run: (w, a) => paged('runs', [...w.runs.values()].filter(r => a.kbs.includes(r.kb)).map(({ start, end, finished, completed, ...r }) => ({
           ...r, startedAt: iso(start), finishedAt: finished == null ? null : iso(finished), rebootedAt: completed == null ? null : iso(completed) })), a) },
       { name: 'list_remediations', readOnly: true, description: 'Remediation actions run on machines, with completion times.', inputSchema: input({ cursor: str, limit: LIMIT }),
         run: (w, a) => paged('remediations', w.remediations.map(r => ({ serverId: r.serverId, action: r.action, startedAt: iso(r.started), finishedAt: r.finished == null ? null : iso(r.finished) })), a) },
-      { name: 'start_patch_run', readOnly: false, description: 'Install one update on the listed machines. Needs an approval ID.', inputSchema: input({ serverIds: ids, kb: str, approvalId: str }, ['serverIds', 'kb', 'approvalId']),
-        run: (w, a) => ({ accepted: w.startRuns(a.serverIds, a.kb) }) },
+      { name: 'start_patch_run', readOnly: false, description: 'Install the update that fits each listed machine, chosen from the listed KBs. Needs an approval ID.', inputSchema: input({ serverIds: ids, kbs, approvalId: str }, ['serverIds', 'kbs', 'approvalId']),
+        run: (w, a) => ({ accepted: w.startRuns(a.serverIds, a.kbs) }) },
       { name: 'run_remediation', readOnly: false, description: 'Run an approved remediation action on the listed machines. Needs an approval ID.', inputSchema: input({ serverIds: ids, action: str, approvalId: str }, ['serverIds', 'action', 'approvalId']),
         run: (w, a) => { w.remediate(a.serverIds, a.action); return { accepted: a.serverIds.length }; } },
     ],
@@ -64,11 +65,10 @@ export const CONNECTORS = {
   intel: {
     title: 'Threat intelligence',
     tools: [
-      { name: 'list_advisories', readOnly: true, description: 'Vendor advisories with exploitation status, fix and workaround.', inputSchema: input(),
-        run: w => ({ advisories: w.vulns.map(v => ({
-          cve: v.cve, title: v.title, cvss: v.cvss, products: v.products, text: v.text, publishedAt: iso(0),
-          knownExploited: w.minute >= v.kevFrom, exploitedSince: w.minute >= v.kevFrom ? iso(v.kevFrom) : null, automatable: v.automatable, technicalImpact: v.impact,
-          patch: w.minute >= v.patchFrom ? { kb: v.kb, releasedAt: iso(v.patchFrom) } : null, workaround: v.workaround })) }) },
+      { name: 'list_advisories', readOnly: true, description: 'Vendor advisories with exploitation status and updates. The vulnerabilities are real and each has a source link.', inputSchema: input(),
+        run: w => ({ advisories: w.published().map(({ cve, title, cvss, products, text, publishedAt, automatable, impact, cisaAdded, cisaDue, source, updates }) => ({
+          cve, title, cvss, products, text, publishedAt, source, knownExploited: !!cisaAdded, cisaAdded, cisaDue, automatable, technicalImpact: impact,
+          patch: { updates, releasedAt: publishedAt } })) }) },
     ],
   },
   ticketing: {

@@ -14,7 +14,7 @@ async function all(connectors, name, tool, key, args = {}) {
 }
 
 export const readServers = c => all(c, 'azure', 'list_servers', 'servers');
-export const readRuns = (c, kb) => all(c, 'azure', 'list_patch_runs', 'runs', { kb });
+export const readRuns = (c, kbs) => all(c, 'azure', 'list_patch_runs', 'runs', { kbs });
 export const readRemediations = c => all(c, 'azure', 'list_remediations', 'remediations');
 export const readDevices = (c, cve) => all(c, 'defender', 'list_vulnerable_devices', 'devices', { cve });
 export const readFindings = (c, cve) => all(c, 'wiz', 'list_findings', 'findings', { cve });

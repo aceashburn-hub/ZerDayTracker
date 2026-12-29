@@ -7,6 +7,7 @@ const PILOT = 20;
 const PILOT_PASS = 0.8;
 const HOUR = 3600000;
 const groupBy = (rows, key) => { const m = new Map(); for (const r of rows) (m.get(r[key]) ?? m.set(r[key], []).get(r[key])).push(r); return m; };
+const kbsOf = patch => patch.updates.map(u => u.kb);
 const DONE = new Set(['verified', 'awaiting', 'reboot']);
 
 export class Tracker {
@@ -49,7 +50,7 @@ export class Tracker {
       const [servers, advisories, remediations, tickets] = await Promise.all([sources.readServers(c), sources.readAdvisories(c), sources.readRemediations(c), sources.readTickets(c)]);
       const results = await Promise.all(advisories.map(async advisory => {
         const { cve, patch } = advisory;
-        const [devices, findings, signals, runs] = await Promise.all([sources.readDevices(c, cve), sources.readFindings(c, cve), sources.readSignals(c, cve), patch ? sources.readRuns(c, patch.kb) : []]);
+        const [devices, findings, signals, runs] = await Promise.all([sources.readDevices(c, cve), sources.readFindings(c, cve), sources.readSignals(c, cve), patch ? sources.readRuns(c, kbsOf(patch)) : []]);
         return { advisory, devices, findings, signals, runs };
       }));
       // Everything arrived, so replace the old picture in one go.
@@ -79,7 +80,7 @@ export class Tracker {
       this.log('alert', `${advisory.cve} detected: ${advisory.title}`, { cve: advisory.cve });
     } else {
       if (!vuln.advisory.knownExploited && advisory.knownExploited) this.log('alert', `${advisory.cve} is now known to be exploited. Servers were ranked again.`, { cve: advisory.cve });
-      if (!vuln.advisory.patch && advisory.patch) this.log('alert', `${advisory.patch.kb} is now available for ${advisory.cve}.`, { cve: advisory.cve });
+      if (!vuln.advisory.patch && advisory.patch) this.log('alert', `${kbsOf(advisory.patch).join(', ')} now available for ${advisory.cve}.`, { cve: advisory.cve });
       vuln.advisory = advisory;
     }
     const device = new Map(devices.map(d => [d.serverId, d]));
@@ -95,14 +96,13 @@ export class Tracker {
       const d = device.get(id);
       const seen = events.get(id) ?? [];
       const behindWaf = server.tags.InternetApp === 'Yes';
-      const latestFix = (fixes.get(id) ?? []).filter(r => r.finishedAt && !FIXES[r.action]?.workaround).map(r => r.finishedAt).sort().at(-1) ?? null;
+      const latestFix = (fixes.get(id) ?? []).filter(r => r.finishedAt).map(r => r.finishedAt).sort().at(-1) ?? null;
       const old = vuln.items.get(id);
       const item = {
         cve: advisory.cve, serverId: id, criticality: server.tags.Criticality ?? null, behindWaf,
         exposed: behindWaf || server.publicIp || !!f?.internetExposed || !!d?.isInternetFacing,
         compromised: seen.some(e => e.type === 'success-indicator'), attacked: seen.length > 0,
         run: run.get(id) ?? null, finding: f ?? null, lastSeen: d?.lastSeen ?? null,
-        workaround: (fixes.get(id) ?? []).some(r => r.finishedAt && r.action === advisory.workaround?.action),
         fixing: (fixes.get(id) ?? []).some(r => !r.finishedAt),
         history: old?.history ?? [],
       };
@@ -126,17 +126,12 @@ export class Tracker {
     return counts;
   }
 
-  /** Suggest the next patch wave, or the workaround when there is no patch. One open suggestion per vulnerability. */
+  /** Suggest the next patch wave. One open suggestion per vulnerability. */
   #plan(cve) {
     const vuln = this.vulns.get(cve);
     const { advisory } = vuln;
     if (this.proposals.some(p => p.cve === cve && p.kind !== 'fix' && p.state === 'waiting')) return;
-    if (!advisory.patch) {
-      if (!advisory.workaround) return;
-      const targets = vuln.ranked.filter(i => i.status === 'nopatch' && !i.workaround && !i.fixing).slice(0, WAVE);
-      if (targets.length) this.#propose({ kind: 'workaround', cve, action: advisory.workaround.action, serverIds: targets.map(i => i.serverId), title: `${advisory.workaround.label} on ${targets.length} servers`, reason: 'No patch exists yet. The vendor advises this workaround.', by: 'Tracker rules' });
-      return;
-    }
+    if (!advisory.patch) return;
     if (vuln.ranked.some(i => i.status === 'progress')) return;
     const ready = vuln.ranked.filter(i => i.status === 'pending' && !i.issue && !i.fixing);
     if (!ready.length) return;
@@ -158,7 +153,7 @@ export class Tracker {
       const urgent = chosen.filter(i => i.tier === 1).length;
       extra = { ...extra, title: `Wave ${waves.length}: patch ${chosen.length} servers`, reason: `${extra.needsPerson ? `Only ${Math.round(passed * 100)}% of the pilot installed cleanly, so a person must decide. ` : ''}${urgent ? `${urgent} are Tier 1. ` : ''}Highest risk first${chosen.some(i => this.servers.get(i.serverId).tags.PatchGroup) ? ', with SQL pairs kept in separate waves' : ''}.` };
     }
-    if (chosen.length) this.#propose({ kind: 'patch', cve, kb: advisory.patch.kb, serverIds: chosen.map(i => i.serverId), by: 'Tracker rules', ...extra });
+    if (chosen.length) this.#propose({ kind: 'patch', cve, kbs: kbsOf(advisory.patch), serverIds: chosen.map(i => i.serverId), by: 'Tracker rules', ...extra });
   }
 
   /** Never patch both members of a SQL availability group at once. */
@@ -200,7 +195,7 @@ export class Tracker {
   /** A fix always becomes a suggestion that waits for a person. */
   proposeFix(issueId, action, by) {
     const issue = this.issue(issueId);
-    const fix = Object.hasOwn(FIXES, action) && !FIXES[action].workaround ? FIXES[action] : null;
+    const fix = Object.hasOwn(FIXES, action) ? FIXES[action] : null;
     if (!fix) throw new Error(`Unknown fix ${action}`);
     if (issue.proposal) throw new Error(`${issue.proposal} already waits for approval`);
     const fixing = new Set(this.vulns.get(issue.cve).ranked.filter(i => i.fixing).map(i => i.serverId));
@@ -223,7 +218,7 @@ export class Tracker {
   async #approve(p, person) {
     // Things may have changed while this waited, so drop servers that no longer qualify.
     const vuln = this.vulns.get(p.cve);
-    const still = { patch: i => i.status === 'pending' && !i.issue, workaround: i => i.status === 'nopatch' && !i.workaround, fix: i => i.issue && `${p.cve}~${i.diagnosis.key}` === p.issueId }[p.kind];
+    const still = { patch: i => i.status === 'pending' && !i.issue, fix: i => i.issue && `${p.cve}~${i.diagnosis.key}` === p.issueId }[p.kind];
     const serverIds = p.serverIds.filter(id => { const i = vuln.items.get(id); return i && !i.fixing && still(i); });
     p.approvedBy = person;
     p.approvedAt = new Date(this.clock()).toISOString();
@@ -232,7 +227,7 @@ export class Tracker {
     this.log('approval', `${p.id} approved by ${person}: ${p.title}`, { cve: p.cve, proposal: p.id });
     try {
       if (p.kind === 'patch') {
-        await sources.startPatchRun(this.connectors, { serverIds, kb: p.kb, approvalId: p.id });
+        await sources.startPatchRun(this.connectors, { serverIds, kbs: p.kbs, approvalId: p.id });
         if (p.overridesPilot) this.proposals.find(x => x.id === p.overridesPilot).overridden = true;
         for (const id of serverIds) Object.assign(vuln.items.get(id), { status: 'progress' });
       } else if (p.team) {
@@ -271,7 +266,7 @@ export class Tracker {
     const open = v.ranked.filter(i => i.status !== 'verified' && i.status !== 'exception');
     return {
       ...v.advisory, affected: v.items.size, counts, tiers,
-      exposed: v.ranked.filter(i => i.exposed).length, untagged: v.ranked.filter(i => !i.criticality).length, workaroundApplied: v.ranked.filter(i => i.workaround).length,
+      exposed: v.ranked.filter(i => i.exposed).length, untagged: v.ranked.filter(i => !i.criticality).length,
       compromised: v.ranked.filter(i => i.compromised).map(i => i.serverId),
       overdue: open.filter(i => i.due && i.due < this.clock()).length,
       hoursSinceDetected: Math.round((this.clock() - v.detectedAt) / HOUR * 10) / 10,
@@ -293,7 +288,7 @@ export class Tracker {
 
   #row(i, rank, v) {
     const s = this.servers.get(i.serverId);
-    return { rank, serverId: i.serverId, name: s.name, role: s.role, application: s.tags.Application, environment: s.tags.Environment, owner: s.tags.Owner, tier: i.tier, status: i.status, statusLabel: STATUSES[i.status], problem: i.diagnosis?.title && i.issue ? i.diagnosis.title : null, fixing: i.fixing, workaround: i.workaround, due: i.due ? new Date(i.due).toISOString() : null, reasons: reasonsFor(i, v.advisory) };
+    return { rank, serverId: i.serverId, name: s.name, role: s.role, application: s.tags.Application, environment: s.tags.Environment, owner: s.tags.Owner, tier: i.tier, status: i.status, statusLabel: STATUSES[i.status], problem: i.diagnosis?.title && i.issue ? i.diagnosis.title : null, fixing: i.fixing, due: i.due ? new Date(i.due).toISOString() : null, reasons: reasonsFor(i, v.advisory) };
   }
 
   server(serverId) {

@@ -34,7 +34,7 @@ export function publicTools(tracker, connection) {
   const named = value => JSON.parse(JSON.stringify(value).replace(/\bsrv-\d{5}\b/g, id => tracker.servers.get(id)?.name ?? id));
   const lookups = LOOKUPS.map(t => ({ ...t, run: args => connection.traffic.track('tracker', t.name, { write: false, by: 'MCP client' }, async () => {
     validate(t.inputSchema, args);
-    return named({ simulated: true, demoTime: new Date(tracker.clock()).toISOString(), ...t.run(tracker, args) });
+    return named({ simulated: true, note: 'Real vulnerabilities on simulated servers. Attacks, scans and patch results are simulated.', demoTime: new Date(tracker.clock()).toISOString(), ...t.run(tracker, args) });
   }) }));
   const bySource = Object.fromEntries(connection.sources.map(({ id, live, tools }) => [id, tools.filter(t => t.annotations?.readOnlyHint).map(t => ({
     name: t.name, description: `${live ? '' : 'Simulated. '}${t.description}`, inputSchema: t.inputSchema,

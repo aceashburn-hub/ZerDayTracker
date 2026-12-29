@@ -18,7 +18,7 @@ const str = { type: 'string' };
 export const cisa = (fetcher = fetch) => ({
   title: 'CISA known exploited list', live: true,
   tools: [
-    { name: 'list_known_exploited', readOnly: true, description: 'REAL public data from CISA: vulnerabilities that attackers are known to use, newest first. Not linked to the simulated servers.',
+    { name: 'list_known_exploited', readOnly: true, description: 'REAL public data from CISA: vulnerabilities that attackers are known to use, newest first. The demo places some of these on simulated servers, but the list says nothing about those servers.',
       inputSchema: { type: 'object', additionalProperties: false, properties: { vendor: { ...str, description: 'Vendor name, Microsoft if not given' }, product: { ...str, description: 'Part of a product name, such as Windows or SQL Server' }, cursor: str, limit: LIMIT } },
       run: async (_, { vendor = 'Microsoft', product = '', ...page }) => {
         const { at, catalogVersion, rows } = await load(fetcher);

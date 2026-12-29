@@ -5,7 +5,7 @@ import { FIXES } from './rules.js';
 const SAVED = [
   [/application control policy blocked/i, {
     cause: 'The server\'s application control policy blocked a program that the update runs. The update is signed with a new certificate, and the policy has no rule that trusts it yet.',
-    evidence: 'Publisher rule not found for certificate issued 2099-02-20',
+    evidence: 'Publisher rule not found for the new signing certificate',
     confidence: 'high', fix: 'allow_publisher',
     why: 'Once the policy trusts the new certificate, the update can run its helper program and finish.',
     caution: 'Ask the endpoint security team to confirm that the certificate really belongs to the vendor before they trust it.',

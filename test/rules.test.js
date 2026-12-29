@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compareItems, diagnose, statusFor, tierFor } from '../src/core/rules.js';
 
-const NOW = Date.parse('2099-03-04T00:00:00Z');
+const NOW = Date.parse('2026-12-10T00:00:00Z');
 const ago = hours => new Date(NOW - hours * 3600000).toISOString();
 const base = { now: NOW, powerState: 'running', lastSeen: ago(1), run: null, finding: { status: 'OPEN', lastScannedAt: ago(1) }, fixedAt: null, patchAvailable: true };
 const installed = { status: 'Succeeded', installedPatchCount: 1, finishedAt: ago(3), rebootStatus: 'Completed', rebootedAt: ago(2) };
