@@ -33,7 +33,7 @@ export async function startTracker({ port, config, tokens, simulator = null, pub
     const tracker = new Tracker({ connectors: connection, clock: () => now ?? Date.now() });
     await tracker.refresh();
     const move = simulator && { advance: async minutes => { now = Date.parse(await simulator.advance(minutes)); }, reset: async () => { now = Date.parse(await simulator.reset()); await build(); } };
-    api = new Api({ tracker, connection, simulator: move, address, hosted: !!publicHost });
+    api = new Api({ tracker, connection, simulator: move });
     tools = publicTools(tracker, connection);
   };
   await build();

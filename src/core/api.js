@@ -6,8 +6,8 @@ const PERSON = 'Demo user';
 
 export class Api {
   /** simulator: {advance, reset} or null. */
-  constructor({ tracker, connection, simulator = null, address = '', hosted = false }) {
-    Object.assign(this, { tracker, connection, simulator, address, hosted });
+  constructor({ tracker, connection, simulator = null }) {
+    Object.assign(this, { tracker, connection, simulator });
   }
 
   async state({ cve } = {}) {
@@ -21,7 +21,7 @@ export class Api {
       summary: t.summary(chosen), timeline: t.vulns.get(chosen).timeline, issues: t.issues(chosen).map(({ serverIds, ...g }) => ({ ...g, saved: !!savedExplanation(g), servers: serverIds.length, sample: serverIds.slice(0, 3).map(id => t.servers.get(id).name) })),
       proposals: t.proposals.filter(p => p.state === 'waiting').map(({ serverIds, ...p }) => ({ ...p, servers: serverIds.length })),
       issueCount: t.issues().length, breached: t.summary(chosen).compromised.map(id => ({ id, name: t.servers.get(id).name })),
-      statuses: STATUSES, fixes: FIXES, exceptionReasons: EXCEPTION_REASONS, autoApprove: t.autoApprove, simulated: !!this.simulator, mcp: { address: `${this.address}/mcp`, hosted: this.hosted },
+      statuses: STATUSES, fixes: FIXES, exceptionReasons: EXCEPTION_REASONS, autoApprove: t.autoApprove, simulated: !!this.simulator,
     };
   }
   async servers({ cve, ...filter }) { return this.tracker.list(cve, { ...filter, limit: Math.min(filter.limit ?? 50, 200) }); }

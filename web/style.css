@@ -75,7 +75,6 @@ code,.code{font:14px/1.5 ui-monospace,Consolas,monospace;background:#120915;bord
 a{color:inherit;text-underline-offset:3px}
 #threats{display:grid;gap:14px;border-top:1px solid var(--line);padding-top:24px}#threats:empty{display:none}
 .card{align-content:start}.card .actions,.card>button{justify-self:start}
-.log.ask li{grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .log{list-style:none;margin:0;padding:0}.log li{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;border-bottom:1px solid var(--line);padding:9px 0;font-size:15px}
 .log time{color:var(--soft);font-size:14px}

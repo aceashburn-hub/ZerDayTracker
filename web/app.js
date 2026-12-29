@@ -26,7 +26,7 @@ async function call(method, args = {}) {
 
 let state, cve, playing = false, busy = false, offset = 0;
 const choices = {};
-const VIEWS = ['overview', 'patch-next', 'problems', 'ask', 'connections', 'activity'];
+const VIEWS = ['overview', 'patch-next', 'problems', 'connections', 'activity'];
 const view = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview');
 
 let start;
@@ -52,13 +52,13 @@ async function render() {
     const name = a.hash.slice(1);
     a.toggleAttribute('aria-current', name === view());
     const count = { overview: s.proposals.length, problems: s.issueCount }[name];
-    a.innerHTML = h`${{ overview: 'Overview', 'patch-next': 'Patch next', problems: 'Problems', ask: 'Ask Claude', connections: 'Connections', activity: 'Activity' }[name]}${count ? h`<b title="${name === 'overview' ? 'Approvals waiting' : 'Open problems'}">${count}</b>` : ''}`.s;
+    a.innerHTML = h`${{ overview: 'Overview', 'patch-next': 'Patch next', problems: 'Problems', connections: 'Connections', activity: 'Activity' }[name]}${count ? h`<b title="${name === 'overview' ? 'Approvals waiting' : 'Open problems'}">${count}</b>` : ''}`.s;
   }
   for (const v of VIEWS) $(`view-${v}`).hidden = v !== view();
   if (s.errors.length) say(`${s.errors[0]}. Showing the last good data.`);
-  $('picker').hidden = ['ask', 'connections', 'activity'].includes(view());
+  $('picker').hidden = ['connections', 'activity'].includes(view());
   draw('picker', h`${s.vulnerabilities.map(v => h`<button data-do="cve" data-id="${v.cve}" aria-pressed="${v.cve === cve}"><b>${v.title}</b><small>${v.cve} · CVSS ${v.cvss} · ${n(v.affected)} servers</small><span class="track"><i style="width:${v.verified / v.affected * 100}%"></i></span></button>`)}`);
-  await { overview: overview, 'patch-next': servers, problems, ask, connections, activity }[view()]();
+  await { overview: overview, 'patch-next': servers, problems, connections, activity }[view()]();
 }
 
 function overview() {
@@ -175,22 +175,11 @@ function problems() {
   })}`);
 }
 
-const QUESTIONS = ['Which servers should we patch first, and why?', 'What is blocking the remaining servers? Explain any unfamiliar error and suggest a fix.', 'Were any servers attacked before they were patched?', 'Which real Microsoft flaws did CISA add this month?', 'Write a five-sentence update for the board.'];
-function ask() {
-  const { address, hosted } = state.mcp;
-  draw('ask-body', h`<p>Ask in the Claude app. Claude looks the facts up here over MCP, and your own Claude plan covers the use. It can only read. Every change is approved on this dashboard.</p>
-    ${!hosted && h`<p class="card alert">This copy runs on your own computer, so the Claude app cannot reach it. Use the hosted address for this part.</p>`}
-    <div class="flow"><div class="card"><h3>1. Add the connector</h3><p>In Claude, open <a href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer">Connectors</a>, choose Add, then Add custom connector.</p></div>
-    <div class="card"><h3>2. Paste the address</h3><p class="code">${address}</p><button data-do="copy" data-id="${address}">Copy address</button></div>
-    <div class="card"><h3>3. Paste the key</h3><p>Choose API key as the sign-in method, sent as “Authorization: Bearer”. The key is MCP_KEY in your hosting settings.</p></div></div>
-    <h3>Questions to try</h3><ul class="log ask">${QUESTIONS.map(q => h`<li><span>${q}</span><button data-do="copy" data-id="${q}">Copy</button></li>`)}</ul>`);
-}
-
 async function connections() {
   const c = await call('connections');
   draw('connections-body', h`<p>Each source is a separate MCP server. Reading and changing use different credentials. To use a real product, point its entry at that product’s MCP server and map its fields.</p>
     <div class="flow">${c.servers.map(s => h`<div class="card"><div class="titlebar"><h3>${s.title}</h3>${s.live ? h`<span class="badge live">Live</span>` : h`<span class="badge">Simulated</span>`}</div><small>${s.tools.join(', ')}</small><p><b>${n(s.calls)}</b> ${s.calls === 1 ? 'call' : 'calls'}${s.failed ? `, ${n(s.failed)} failed` : ''}</p></div>`)}</div>
-    <h3>Asked by Claude</h3>${c.clientCalls.length ? h`<ul class="log">${c.clientCalls.slice(0, 10).map(x => h`<li><time>${new Date(x.at).toLocaleTimeString()}</time><span>${x.server === 'tracker' ? 'Tracker' : x.server}: ${x.tool.replaceAll('_', ' ')}${x.error && h`. Failed: ${x.error}`}</span></li>`)}</ul>` : h`<p class="soft">Nothing yet. Connect the Claude app and ask a question to see its lookups here.</p>`}
+    <h3>Asked by Claude</h3>${c.clientCalls.length ? h`<ul class="log">${c.clientCalls.slice(0, 10).map(x => h`<li><time>${new Date(x.at).toLocaleTimeString()}</time><span>${x.server === 'tracker' ? 'Tracker' : x.server}: ${x.tool.replaceAll('_', ' ')}${x.error && h`. Failed: ${x.error}`}</span></li>`)}</ul>` : h`<p class="soft">Nothing yet. When you ask a question in the Claude app, its lookups appear here.</p>`}
     <h3>Latest calls by the tracker</h3><table class="stack"><thead><tr><th>Source</th><th>Tool</th><th>Access</th><th>Rows</th><th>Time</th></tr></thead><tbody>${c.calls.slice(0, 20).map(x => h`<tr><td data-l="Source">${x.server}</td><td data-l="Tool">${x.tool}</td><td data-l="Access">${x.write ? 'Change, approved' : 'Read'}</td><td class="num" data-l="Rows">${x.error ?? x.rows ?? ''}</td><td class="num" data-l="Time">${x.ms} ms</td></tr>`)}</tbody></table>`);
 }
 
@@ -223,7 +212,6 @@ const actions = {
   reject: id => act(() => call('reject', { id })),
   fix: id => act(async () => { const g = state.issues.find(x => x.id === id); const fix = document.querySelector(`[data-choice="${CSS.escape(id)}"]`).value; if (!fix) throw new Error('Choose a fix first'); await call('proposeFix', { issueId: g.id, fix }); delete choices[id]; }),
   explain: id => act(() => call('explain', { issueId: id })),
-  copy: async text => { await navigator.clipboard.writeText(text); say('Copied'); },
 };
 async function move(minutes) {
   if (busy) return;

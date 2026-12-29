@@ -33,7 +33,15 @@ The free server sleeps after 15 quiet minutes and takes about a minute to wake. 
 2. Enter `https://<your service>.onrender.com/mcp`.
 3. Choose API key as the sign-in method, sent as "Authorization: Bearer", and paste `MCP_KEY`.
 
-Then ask, for example, "What is blocking the remaining servers? Explain any unfamiliar error and suggest a fix." Claude can only read. No Claude API key is needed, because the questions run in your own Claude plan.
+Questions to try:
+
+- Which servers should we patch first, and why?
+- What is blocking the remaining servers? Explain any unfamiliar error and suggest a fix.
+- Were any servers attacked before they were patched?
+- Which real Microsoft flaws did CISA add this month?
+- Write a five-sentence update for the board.
+
+Claude can only read. No Claude API key is needed, because the questions run in your own Claude plan.
 
 Each source also has its own address, such as `/wiz/mcp` or `/azure/mcp`, with the same key.
 
