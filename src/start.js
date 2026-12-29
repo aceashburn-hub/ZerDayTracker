@@ -6,7 +6,7 @@ import { startTracker } from './server.js';
 
 const secret = () => randomBytes(24).toString('hex');
 
-export async function startDemo({ port = 4000, connectorPort = 4100, publicHost = null, password = null, mcpKey = secret(), fetcher, prime } = {}) {
+export async function startDemo({ port = 4000, connectorPort = 4100, publicHost = null, mcpKey = secret(), fetcher, prime } = {}) {
   const tokens = { SAMPLE_READ_TOKEN: secret(), SAMPLE_WRITE_TOKEN: secret() };
   const connectors = await startConnectors({ port: connectorPort, readToken: tokens.SAMPLE_READ_TOKEN, writeToken: tokens.SAMPLE_WRITE_TOKEN, fetcher });
   const base = `http://127.0.0.1:${connectors.address().port}`;
@@ -16,13 +16,13 @@ export async function startDemo({ port = 4000, connectorPort = 4100, publicHost 
     if (!response.ok) throw new Error(`The simulator answered ${response.status}`);
     return (await response.json()).now;
   };
-  const tracker = await startTracker({ port, config, tokens, publicHost, password, mcpKey, prime, simulator: { advance: minutes => simulate('advance', { minutes }), reset: () => simulate('reset') } });
+  const tracker = await startTracker({ port, config, tokens, publicHost, mcpKey, prime, simulator: { advance: minutes => simulate('advance', { minutes }), reset: () => simulate('reset') } });
   return { tracker, mcpKey, close: async () => { await tracker.close(); await new Promise(r => { connectors.close(r); connectors.closeAllConnections(); }); } };
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const { PORT, PUBLIC_HOST, RENDER_EXTERNAL_HOSTNAME, DASHBOARD_PASSWORD, MCP_KEY } = process.env;
+  const { PORT, PUBLIC_HOST, RENDER_EXTERNAL_HOSTNAME, MCP_KEY } = process.env;
   const publicHost = PUBLIC_HOST || RENDER_EXTERNAL_HOSTNAME || null;
-  const { tracker, mcpKey } = await startDemo({ port: Number(PORT ?? 4000), publicHost, password: DASHBOARD_PASSWORD || null, ...((MCP_KEY || publicHost) && { mcpKey: MCP_KEY || null }) }).catch(error => { console.error(error.message); process.exit(1); });
+  const { tracker, mcpKey } = await startDemo({ port: Number(PORT ?? 4000), publicHost, ...((MCP_KEY || publicHost) && { mcpKey: MCP_KEY || null }) }).catch(error => { console.error(error.message); process.exit(1); });
   console.log(`Dashboard: ${tracker.address}\nMCP address: ${tracker.address}/mcp${publicHost ? '' : `\nMCP key for this run: ${mcpKey}`}`);
 }

@@ -89,6 +89,9 @@ export const FIXES = {
   disable_relay: { label: 'Turn off the web relay module', who: 'automation', risk: 'medium', workaround: true },
 };
 
+/** Reasons are a fixed list, so visitors to an open demo cannot post their own text. */
+export const EXCEPTION_REASONS = ['Server is being retired', 'Protected by another control', 'Waiting for a vendor to support the update', 'Business freeze period'];
+
 const KNOWN = [
   [/0x80072EE2|0x8024402C|0x8024401C/i, 'Cannot reach the update server', 'fix_wsus_route'],
   [/0x80070422|0x8024002E/i, 'Windows Update service is turned off', 'enable_update_service'],

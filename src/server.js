@@ -2,7 +2,7 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { bearer, same, SignIn } from './auth.js';
+import { bearer, same } from './auth.js';
 import { connectAll } from './connect.js';
 import { Api, METHODS } from './core/api.js';
 import { Tracker } from './core/tracker.js';
@@ -11,21 +11,21 @@ import { answer, publicTools, toolServer, trackerServer } from './mcp.js';
 
 const WEB = path.resolve(import.meta.dirname, '..', 'web');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
-const OPEN_FILES = ['login.html', 'login.js', 'style.css'].map(f => path.join(WEB, f));
 const HEADERS = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
   'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
 /**
- * publicHost: the host name when the tracker is on the internet. It then needs a dashboard password and an MCP key.
+ * publicHost: the host name when the tracker is on the internet. It then needs an MCP key.
+ * The dashboard has no sign-in, so a public tracker may only use simulated data.
  * simulator: {advance(minutes), reset()} returning the new simulated time, or null for real sources.
  */
-export async function startTracker({ port, config, tokens, simulator = null, publicHost = null, password = null, mcpKey, prime = true }) {
-  if (publicHost && (!password || !mcpKey)) throw new Error('A public tracker needs DASHBOARD_PASSWORD and MCP_KEY');
+export async function startTracker({ port, config, tokens, simulator = null, publicHost = null, mcpKey, prime = true }) {
+  if (publicHost && !simulator) throw new Error('The dashboard has no sign-in, so a public tracker can only run on simulated data');
+  if (publicHost && !mcpKey) throw new Error('A public tracker needs MCP_KEY');
   let now = simulator ? Date.parse(await simulator.reset()) : null;
   const connection = await connectAll(config, tokens);
-  const signIn = new SignIn(password);
   const address = publicHost ? `https://${publicHost}` : `http://127.0.0.1:${port}`;
 
   let api, tools;
@@ -60,8 +60,6 @@ export async function startTracker({ port, config, tokens, simulator = null, pub
         // The custom header stops other websites from sending requests with the visitor's browser.
         if (req.method !== 'POST' || req.headers['x-tracker'] !== '1') return send(403, { error: 'Not allowed' });
         const method = pathname.slice(5);
-        if (method === 'signin') return send(200, {}, { 'set-cookie': signIn.open((await readJson(req)).password, { secure: !!publicHost }) });
-        if (!signIn.allowed(req)) return send(401, { error: 'Sign in again' });
         if (!METHODS.includes(method)) return send(404, { error: 'Not found' });
         const args = await readJson(req);
         try { return send(200, await api[method](args)); } catch (error) { return send(400, { error: error.message }); }
@@ -70,7 +68,6 @@ export async function startTracker({ port, config, tokens, simulator = null, pub
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, { error: 'Use GET' });
       const file = path.resolve(WEB, `.${pathname === '/' ? '/index.html' : pathname}`);
       if (!file.startsWith(WEB + path.sep) || !TYPES[path.extname(file)]) return send(404, { error: 'Not found' });
-      if (!signIn.allowed(req) && !OPEN_FILES.includes(file)) return res.writeHead(303, { ...HEADERS, location: '/login.html' }).end();
       res.writeHead(200, { ...HEADERS, 'content-type': TYPES[path.extname(file)] }).end(await readFile(file));
     } catch (error) {
       if (res.headersSent) return;

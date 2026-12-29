@@ -19,9 +19,11 @@ This is a demo, not a product. It has not been connected to a real Azure, Wiz, D
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/aceashburn-hub/ZerDayTracker)
 
-1. Choose the button and sign in to Render with GitHub. The free plan needs no payment card. If a page asks for one, stop there and create the service by hand instead: New, Web Service, this repository, plan Free, build command `npm ci`, start command `npm start`. Then add `DASHBOARD_PASSWORD` and `MCP_KEY` with long random values.
-2. When the deploy ends, open the service's Environment page and copy `DASHBOARD_PASSWORD` and `MCP_KEY`.
-3. Open the service's address and sign in with the password.
+1. Choose the button and sign in to Render with GitHub. The free plan needs no payment card. If a page asks for one, stop there and create the service by hand instead: New, Web Service, this repository, plan Free, build command `npm ci`, start command `npm start`. Then add `MCP_KEY` with a long random value.
+2. When the deploy ends, open the service's Environment page and copy `MCP_KEY`. The Claude app needs it.
+3. Open the service's address. The dashboard has no password, so anyone with the link can use it.
+
+Everyone shares one simulation. If another visitor has moved it on, choose "Restart at the alert" before you present.
 
 The free server sleeps after 15 quiet minutes and takes about a minute to wake. It then starts the story again, so open it a few minutes before a meeting.
 
@@ -74,3 +76,5 @@ Dashboard ── approvals ──────────┘
 1. In `connectors.json`, change the source's address and name the environment variable that holds its token.
 2. In `src/core/sources.js`, map its tool and field names to the tracker's.
 3. Pass real settings to `startTracker` in `src/server.js`, without the simulator.
+
+The dashboard has no sign-in, so the tracker refuses to run on a public address with real sources. Add a sign-in before you change that.

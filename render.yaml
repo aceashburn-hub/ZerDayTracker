@@ -1,4 +1,4 @@
-# Hosts the demo on Render's free plan. Render makes up both secrets on the first deploy.
+# Hosts the demo on Render's free plan. Render makes up the MCP key on the first deploy.
 services:
   - type: web
     name: zerdaytracker
@@ -8,7 +8,5 @@ services:
     startCommand: npm start
     healthCheckPath: /healthz
     envVars:
-      - key: DASHBOARD_PASSWORD
-        generateValue: true
       - key: MCP_KEY
         generateValue: true

@@ -19,7 +19,6 @@ const status = (key, label) => h`<span class="stat">${swatch(colour[key])}${labe
 
 async function call(method, args = {}) {
   const response = await fetch(`api/${method}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-tracker': '1' }, body: JSON.stringify(args) });
-  if (response.status === 401) { location.href = 'login.html'; return new Promise(() => {}); }
   const body = await response.json();
   if (!response.ok) throw new Error(body.error);
   return body;
@@ -207,7 +206,7 @@ async function detail(serverId) {
     ${s.records.map(r => h`<div class="problem"><div><h3>${r.title}</h3><small>${r.cve}, position ${n(r.rank)}</small>${status(r.status, r.statusLabel)}<p>${r.reasons.join('. ')}.</p>${r.exception && h`<p>Risk accepted until ${when(r.exception.until)}: ${r.exception.reason}</p>`}
       ${r.patchRun?.errorDetails?.map(x => h`<code>${x.code}: ${x.message}</code>`)}</div>
       <div><ul class="log">${r.history.map(x => h`<li><time>${when(x.time)}</time><span>${state.statuses[x.status]}</span></li>`)}</ul><small>Last Wiz scan ${r.wiz ? when(r.wiz.lastScannedAt) : 'not found'}</small>
-      ${!['verified', 'exception'].includes(r.status) && h`<form class="actions" data-exception="${r.cve}" data-server="${s.id}"><input name="reason" id="reason-${r.cve}" aria-label="Reason for accepting the risk" placeholder="Reason" required maxlength="200"><button>Accept risk for 30 days</button></form>`}</div></div>`)}`);
+      ${!['verified', 'exception'].includes(r.status) && h`<form class="actions" data-exception="${r.cve}" data-server="${s.id}"><select name="reason" id="reason-${r.cve}" aria-label="Reason for accepting the risk">${state.exceptionReasons.map(x => h`<option>${x}</option>`)}</select><button>Accept risk for 30 days</button></form>`}</div></div>`)}`);
   if (!$('detail').open) $('detail').showModal();
 }
 

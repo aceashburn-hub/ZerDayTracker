@@ -1,5 +1,5 @@
 // Joins the sources into one record per server and vulnerability, plans patch waves, and runs approved work.
-import { compareItems, DAY, diagnose, FIXES, reasonsFor, STATUSES, statusFor, tierFor, TIERS } from './rules.js';
+import { compareItems, DAY, diagnose, EXCEPTION_REASONS, FIXES, reasonsFor, STATUSES, statusFor, tierFor, TIERS } from './rules.js';
 import * as sources from './sources.js';
 
 const WAVE = 250;
@@ -38,6 +38,7 @@ export class Tracker {
   log(kind, text, detail = {}) {
     const entry = { time: new Date(this.clock()).toISOString(), kind, text, ...detail };
     this.audit.push(entry);
+    if (this.audit.length > 2000) this.audit.shift();
     this.onAudit(entry);
   }
 
@@ -256,10 +257,10 @@ export class Tracker {
 
   addException(cve, serverId, { reason, person, days = 30 }) {
     if (!this.vulns.get(cve)?.items.has(serverId)) throw new Error('Unknown server for this vulnerability');
-    if (!reason?.trim()) throw new Error('An exception needs a reason');
+    if (!EXCEPTION_REASONS.includes(reason)) throw new Error('Choose a reason from the list');
     if (!(days > 0 && days <= 90)) throw new Error('An exception lasts 1 to 90 days');
-    this.exceptions.set(`${cve}|${serverId}`, { reason: reason.trim(), person, until: new Date(this.clock() + days * DAY).toISOString() });
-    this.log('exception', `${person} accepted the risk on ${this.servers.get(serverId).name} for ${days} days: ${reason.trim()}`, { cve, serverId });
+    this.exceptions.set(`${cve}|${serverId}`, { reason, person, until: new Date(this.clock() + days * DAY).toISOString() });
+    this.log('exception', `${person} accepted the risk on ${this.servers.get(serverId).name} for ${days} days: ${reason}`, { cve, serverId });
   }
 
   summary(cve) {
