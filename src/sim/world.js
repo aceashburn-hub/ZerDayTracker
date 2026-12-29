@@ -6,7 +6,8 @@ export const START = Date.parse('2026-12-09T08:00:00Z');
 const EXPLOITED = 'CVE-2026-142748'; // the simulated attacks use this one
 export const STEP = 5;
 const SCAN_EVERY = 240; // Wiz rescans each server every 4 simulated hours
-const iso = minute => new Date(START + minute * 60000).toISOString();
+const texts = new Map(); // the same few thousand times are written again and again
+const iso = minute => texts.get(minute) ?? texts.set(minute, new Date(START + minute * 60000).toISOString()).get(minute);
 
 const ERRORS = {
   wsus: { errorDetails: [{ code: '0x80072EE2', message: 'The operation timed out while contacting the update server http://wsus-02.internal:8530.' }] },
@@ -25,12 +26,17 @@ const FIXED_BY = {
 };
 
 export class World {
-  constructor(options = {}) { this.options = options; this.reset(); }
+  /** A new world at the alert, or an independent copy of another world at its current moment. */
+  constructor({ copyOf, ...options } = {}) {
+    if (!copyOf) return this.#build(options);
+    const { vulns, random, ...data } = copyOf;
+    Object.assign(this, structuredClone(data), { vulns, random: rng(random.state()) });
+  }
 
-  reset() {
+  #build(options) {
     this.minute = 0;
     this.random = rng(99);
-    this.servers = buildEstate(this.options);
+    this.servers = buildEstate(options);
     this.byId = new Map(this.servers.map(s => [s.id, s]));
     this.vulns = VULNERABILITIES;
     this.truth = new Map(); // "cve|server" -> {patched, scan}
@@ -42,6 +48,7 @@ export class World {
     for (const v of this.vulns) for (const s of this.servers) {
       if (v.affects(s)) this.truth.set(`${v.cve}|${s.id}`, { patched: false, scan: { minute: s.hidden.scanOffset - SCAN_EVERY, open: true } });
     }
+    this.affected = new Map(this.vulns.map(v => [v.cve, this.servers.filter(s => this.truth.has(`${v.cve}|${s.id}`))]));
     const exposed = this.servers.filter(s => this.truth.has(`${EXPLOITED}|${s.id}`) && this.isExposed(s) && s.powerState === 'running');
     this.breached = [exposed[4], exposed[17], exposed[31]].filter(Boolean);
     this.attackable = exposed;

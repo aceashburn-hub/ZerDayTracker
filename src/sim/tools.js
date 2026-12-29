@@ -17,7 +17,7 @@ export const paged = (key, rows, { cursor, limit = PAGE }) => {
 const affected = (world, cve) => {
   const vuln = world.published().find(v => v.cve === cve);
   if (!vuln) throw new Error(`Unknown vulnerability ${cve}`);
-  return world.servers.filter(s => world.truth.has(`${cve}|${s.id}`));
+  return world.affected.get(cve);
 };
 
 export const CONNECTORS = {

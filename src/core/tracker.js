@@ -28,6 +28,12 @@ export class Tracker {
     this.queue = Promise.resolve();
   }
 
+  /** An independent copy of everything known so far. Nothing done to one reaches the other. */
+  fork(own) {
+    const { connectors, clock, onAudit, queue, ...data } = this;
+    return Object.assign(new Tracker(own), structuredClone(data));
+  }
+
   /** Refreshes and approvals run one at a time, so nothing acts on half-updated records. */
   #serial(task) {
     const result = this.queue.then(task);

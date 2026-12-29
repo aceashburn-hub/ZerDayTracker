@@ -24,18 +24,30 @@ const send = (path, { method = 'POST', headers = {}, body = {}, host = HOST } = 
   req.on('error', reject);
   req.end(method === 'POST' ? JSON.stringify(body) : undefined);
 });
-const api = async (method, body, headers = {}) => { const r = await send(`/api/${method}`, { body, headers: { 'x-tracker': '1', ...headers } }); if (r.status !== 200) throw new Error(`${r.status} ${r.json().error}`); return r.json(); };
+/** A browser: keeps its cookie between requests. */
+const visitor = () => {
+  const call = async (method, body = {}) => {
+    const r = await send(`/api/${method}`, { body, headers: { 'x-tracker': '1', ...(call.cookie && { cookie: call.cookie }) } });
+    const set = r.headers['set-cookie']?.[0];
+    if (set) call.cookie = /Max-Age=0/.test(set) ? null : set.split(';')[0];
+    if (r.status !== 200) throw new Error(`${r.status} ${r.json().error}`);
+    return r.json();
+  };
+  return call;
+};
+const api = visitor();
+const hours = async (v, n) => { for (let i = 0; i < n; i++) await v('simulate', { minutes: 60 }); };
 const connect = async path => { const c = new Client({ name: 'test', version: '1' }); await c.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${PORT}${path}`), { requestInit: { headers: { authorization: `Bearer ${KEY}` } } })); return c; };
 const use = async (c, name, args = {}) => { const r = await c.callTool({ name, arguments: args }); const text = r.content[0].text; if (r.isError) throw new Error(text); return JSON.parse(text); };
 
 before(async () => {
-  demo = await startDemo({ port: PORT, connectorPort: 0, publicHost: HOST, mcpKey: KEY, fetcher: async () => new Response(JSON.stringify(feed)) });
+  demo = await startDemo({ port: PORT, connectorPort: 0, publicHost: HOST, mcpKey: KEY, copyLimit: 3, fetcher: async () => new Response(JSON.stringify(feed)) });
 });
 after(() => demo.close());
 
 test('a public tracker refuses to start without a key, or with real sources', async () => {
   const { startTracker } = await import('../src/server.js');
-  const simulator = { advance: async () => {}, reset: async () => {} };
+  const simulator = {};
   await assert.rejects(startTracker({ port: 0, config: {}, publicHost: HOST, simulator }), /MCP_KEY/);
   await assert.rejects(startTracker({ port: 0, config: {}, publicHost: HOST, mcpKey: KEY }), /simulated data/);
 });
@@ -81,7 +93,48 @@ test('the combined MCP address only reads, and says what is simulated', async ()
   assert.deepEqual(real.vulnerabilities.map(v => v.name), ['Newer', 'Older']);
   await assert.rejects(use(c, 'get_summary', { extra: 1 }), /not allowed/);
   await c.close();
-  assert.ok((await api('connections', {})).clientCalls.some(x => x.tool === 'get_summary'));
+});
+
+test('visitors do not affect each other, and Claude reads the copy it is given', async () => {
+  const [a, b, watcher] = [visitor(), visitor(), visitor()];
+  const opening = await watcher('state');
+  await a('reset');
+  await b('setAutoApprove', { on: true });
+  await Promise.all([hours(b, 2), a('simulate', { minutes: 15 })]);
+  const [sa, sb, sw] = [await a('state'), await b('state'), await watcher('state')];
+  assert.equal(sa.now, '2026-12-09T08:15:00.000Z');
+  assert.ok(sb.summary.counts.verified > opening.summary.counts.verified && sb.autoApprove && !sa.autoApprove);
+  assert.deepEqual([sw.now, sw.summary.counts, sw.proposals], [opening.now, opening.summary.counts, opening.proposals]);
+  assert.equal(watcher.cookie, undefined);
+
+  const c = await connect('/mcp');
+  const { code } = await b('connections');
+  assert.equal((await use(c, 'get_summary', { copy: code.toLowerCase() })).demoTime, sb.now);
+  assert.equal((await use(c, 'get_summary')).demoTime, opening.now);
+  const lastScan = async args => (await use(c, 'wiz_list_findings', { cve: 'CVE-2026-142748', ...args })).findings.map(f => f.lastScannedAt).sort().at(-1);
+  assert.ok(await lastScan({ copy: code }) > await lastScan({}));
+  await assert.rejects(use(c, 'get_summary', { copy: 'NOPE22' }), /No copy has that code/);
+  await c.close();
+  assert.ok((await b('connections')).clientCalls.some(x => x.tool === 'get_summary'));
+  assert.deepEqual([(await a('connections')).clientCalls, (await watcher('connections')).clientCalls, (await watcher('connections')).code], [[], [], null]);
+});
+
+test('when the server is full, only an unused copy makes room, and its owner is told', async () => {
+  const { copies } = demo.tracker;
+  const late = visitor();
+  while (copies.byId.size < copies.limit) await visitor()('setAutoApprove', { on: false });
+  await assert.rejects(late('simulate', { minutes: 5 }), /503 Many people/);
+  await late('state'); // looking around still works
+  const [old] = [...copies.byId.values()].filter(c => `copy=${c.id}` !== api.cookie);
+  old.used -= 3600000;
+  await late('simulate', { minutes: 5 });
+  assert.equal(copies.byId.size, copies.limit);
+  const gone = visitor();
+  gone.cookie = `copy=${old.id}`;
+  await assert.rejects(gone('simulate', { minutes: 5 }), /409 Your copy of the demo has ended/);
+  gone.cookie = `copy=${old.id}`;
+  assert.match((await gone('state')).notice, /opening state/);
+  assert.equal(gone.cookie, null);
 });
 
 test('each source also has its own address', async () => {
@@ -99,7 +152,7 @@ test('the full event runs from alert to verified, with both unfamiliar errors ex
   await api('approve', { id: pilot.id });
   await assert.rejects(api('approve', { id: pilot.id }), /already done/);
   await api('setAutoApprove', { on: true });
-  for (let i = 0; i < 4; i++) await api('simulate', { minutes: 1440 });
+  await hours(api, 96);
   const later = await api('state', {});
   assert.equal(later.errors.length, 0);
   assert.equal(first.vulnerabilities.length, 2);
@@ -119,7 +172,7 @@ test('the full event runs from alert to verified, with both unfamiliar errors ex
   const waiting = (await api('state', {})).proposals;
   assert.ok(waiting.length && waiting.every(p => p.risk === 'high'));
   for (const p of waiting) await api('approve', { id: p.id });
-  for (let i = 0; i < 2; i++) await api('simulate', { minutes: 1440 });
+  await hours(api, 48);
   const end = await api('state', {});
   for (const v of end.vulnerabilities) assert.ok(v.verified / v.affected > 0.97, `${v.cve} ${v.verified}/${v.affected}`);
 });

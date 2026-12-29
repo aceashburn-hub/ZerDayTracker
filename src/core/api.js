@@ -5,9 +5,9 @@ import { savedExplanation } from './saved.js';
 const PERSON = 'Demo user';
 
 export class Api {
-  /** simulator: {advance, reset} or null. */
-  constructor({ tracker, connection, simulator = null }) {
-    Object.assign(this, { tracker, connection, simulator });
+  /** simulator: {advance, reset} or null. code: the code of a visitor's own copy, if they have one. */
+  constructor({ tracker, connection, simulator = null, code = null }) {
+    Object.assign(this, { tracker, connection, simulator, code });
   }
 
   async state({ cve } = {}) {
@@ -32,11 +32,11 @@ export class Api {
   async proposeFix({ issueId, fix }) { return { id: this.tracker.proposeFix(issueId, fix, PERSON).id }; }
   async addException({ cve, serverId, reason, days }) { this.tracker.addException(cve, serverId, { reason, days, person: PERSON }); await this.tracker.refresh(); return {}; }
   async audit({ limit = 100 } = {}) { return { entries: this.tracker.audit.slice(-Math.min(limit, 500)).reverse(), tickets: this.tracker.tickets.slice(-50).reverse() }; }
-  async connections() { return { servers: this.connection.traffic.status(), calls: this.connection.traffic.recent(), clientCalls: this.connection.traffic.recent(this.connection.traffic.clientCalls) }; }
+  async connections() { return { code: this.code, servers: this.connection.traffic.status(), calls: this.connection.traffic.recent(), clientCalls: this.simulator && !this.code ? [] : this.connection.traffic.recent(this.connection.traffic.clientCalls) }; }
 
   async simulate({ minutes }) {
     if (!this.simulator) throw new Error('This tracker is not running on simulated data');
-    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 1440) throw new Error('Move the clock by 5 to 1,440 minutes');
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 60) throw new Error('Move the clock by 5 to 60 minutes');
     for (let left = minutes; left > 0; left -= 30) { await this.simulator.advance(Math.min(30, left)); await this.tracker.refresh(); }
     return {};
   }
@@ -50,7 +50,7 @@ export class Api {
   async prime() {
     this.tracker.autoApprove = true;
     await this.tracker.refresh();
-    await this.simulate({ minutes: 150 });
+    for (const minutes of [60, 60, 30]) await this.simulate({ minutes });
     this.tracker.autoApprove = false;
     // Stop where the next wave waits for a person.
     const [first] = this.tracker.vulns.keys();
@@ -70,10 +70,15 @@ export class Api {
   async threats() { return this.connection.call('cisa', 'list_known_exploited', { limit: 5 }); }
 }
 export const METHODS = ['state', 'servers', 'server', 'approve', 'reject', 'setAutoApprove', 'proposeFix', 'addException', 'audit', 'connections', 'simulate', 'reset', 'explain', 'threats'];
+/** These change the simulation, so a visitor gets their own copy the first time they use one. */
+export const CHANGES = new Set(['approve', 'reject', 'setAutoApprove', 'proposeFix', 'addException', 'simulate', 'reset', 'explain']);
 
 /** Remembers recent connector calls so the dashboard can show them. */
 export class Traffic {
-  constructor(sources) { this.sources = sources; this.calls = []; this.clientCalls = []; this.counts = Object.fromEntries(sources.map(({ id }) => [id, { calls: 0, failed: 0 }])); }
+  constructor(sources, earlier) {
+    Object.assign(this, { sources, calls: [...earlier?.calls ?? []], clientCalls: [] });
+    this.counts = Object.fromEntries(sources.map(({ id }) => [id, { calls: 0, failed: 0, ...earlier?.counts[id] }]));
+  }
   async track(server, tool, { write, by }, run) {
     const started = performance.now();
     const entry = { server, tool, write, by, at: Date.now() };

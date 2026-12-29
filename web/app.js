@@ -38,6 +38,7 @@ async function refresh() {
   state = await call('state', { cve });
   if (state.loading) return;
   cve = state.summary.cve;
+  if (state.notice) { playing = false; say(state.notice); }
   await render();
 }
 
@@ -179,7 +180,7 @@ async function connections() {
   const c = await call('connections');
   draw('connections-body', h`<p>Each source is a separate MCP server. Reading and changing use different credentials. To use a real product, point its entry at that product’s MCP server and map its fields.</p>
     <div class="flow">${c.servers.map(s => h`<div class="card"><div class="titlebar"><h3>${s.title}</h3>${s.live ? h`<span class="badge live">Live</span>` : h`<span class="badge">Simulated</span>`}</div><small>${s.tools.join(', ')}</small><p><b>${n(s.calls)}</b> ${s.calls === 1 ? 'call' : 'calls'}${s.failed ? `, ${n(s.failed)} failed` : ''}</p></div>`)}</div>
-    <h3>Asked by Claude</h3>${c.clientCalls.length ? h`<ul class="log">${c.clientCalls.slice(0, 10).map(x => h`<li><time>${new Date(x.at).toLocaleTimeString()}</time><span>${x.server === 'tracker' ? 'Tracker' : x.server}: ${x.tool.replaceAll('_', ' ')}${x.error && h`. Failed: ${x.error}`}</span></li>`)}</ul>` : h`<p class="soft">Nothing yet. When you ask a question in the Claude app, its lookups appear here.</p>`}
+    <h3>Asked by Claude</h3>${c.code && h`<p>This is your own copy of the demo, and nobody else can change it. To ask Claude about it, start with: <b>Use demo copy ${c.code}.</b></p>`}${c.clientCalls.length ? h`<ul class="log">${c.clientCalls.slice(0, 10).map(x => h`<li><time>${new Date(x.at).toLocaleTimeString()}</time><span>${x.server === 'tracker' ? 'Tracker' : x.server}: ${x.tool.replaceAll('_', ' ')}${x.error && h`. Failed: ${x.error}`}</span></li>`)}</ul>` : h`<p class="soft">${c.code ? 'Nothing yet. Lookups in this copy appear here.' : 'Press Play or approve a step first. You then get your own copy of the demo, with a code that lets a connected Claude app read it.'}</p>`}
     <h3>Latest calls by the tracker</h3><table class="stack"><thead><tr><th>Source</th><th>Tool</th><th>Access</th><th>Rows</th><th>Time</th></tr></thead><tbody>${c.calls.slice(0, 20).map(x => h`<tr><td data-l="Source">${x.server}</td><td data-l="Tool">${x.tool}</td><td data-l="Access">${x.write ? 'Change, approved' : 'Read'}</td><td class="num" data-l="Rows">${x.error ?? x.rows ?? ''}</td><td class="num" data-l="Time">${x.ms} ms</td></tr>`)}</tbody></table>`);
 }
 
@@ -219,7 +220,7 @@ async function move(minutes) {
   try { await call('simulate', { minutes }); await refresh(); } catch (error) { playing = false; say(error.message); }
   busy = false;
 }
-async function tick() { while (playing) { await move(Number($('speed').value)); await new Promise(r => setTimeout(r, 900)); } }
+async function tick() { while (playing) { if (!document.hidden) await move(Number($('speed').value)); await new Promise(r => setTimeout(r, 900)); } }
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) Promise.resolve(actions[b.dataset.do](b.dataset.id)).catch(error => say(error.message)); });
 document.addEventListener('submit', e => {

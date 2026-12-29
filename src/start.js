@@ -6,7 +6,7 @@ import { startTracker } from './server.js';
 
 const secret = () => randomBytes(24).toString('hex');
 
-export async function startDemo({ port = 4000, connectorPort = 4100, publicHost = null, mcpKey = secret(), fetcher, prime } = {}) {
+export async function startDemo({ port = 4000, connectorPort = 4100, publicHost = null, mcpKey = secret(), fetcher, prime, copyLimit } = {}) {
   const tokens = { SAMPLE_READ_TOKEN: secret(), SAMPLE_WRITE_TOKEN: secret() };
   const connectors = await startConnectors({ port: connectorPort, readToken: tokens.SAMPLE_READ_TOKEN, writeToken: tokens.SAMPLE_WRITE_TOKEN, fetcher });
   const base = `http://127.0.0.1:${connectors.address().port}`;
@@ -16,7 +16,7 @@ export async function startDemo({ port = 4000, connectorPort = 4100, publicHost 
     if (!response.ok) throw new Error(`The simulator answered ${response.status}`);
     return (await response.json()).now;
   };
-  const tracker = await startTracker({ port, config, tokens, publicHost, mcpKey, prime, simulator: { advance: minutes => simulate('advance', { minutes }), reset: () => simulate('reset') } });
+  const tracker = await startTracker({ port, config, tokens, publicHost, mcpKey, prime, copyLimit, simulator: { copy: (from, copy) => simulate('copy', { from, copy }), advance: (copy, minutes) => simulate('advance', { copy, minutes }), drop: copy => simulate('drop', { copy }) } });
   return { tracker, mcpKey, close: async () => { await tracker.close(); await new Promise(r => { connectors.close(r); connectors.closeAllConnections(); }); } };
 }
 

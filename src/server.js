@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { bearer, same } from './auth.js';
 import { connectAll } from './connect.js';
-import { Api, METHODS } from './core/api.js';
+import { Copies } from './copies.js';
+import { Api, CHANGES, METHODS } from './core/api.js';
 import { Tracker } from './core/tracker.js';
 import { isLocal, readJson } from './http.js';
 import { answer, publicTools, toolServer, trackerServer } from './mcp.js';
@@ -19,26 +20,47 @@ const HEADERS = {
 /**
  * publicHost: the host name when the tracker is on the internet. It then needs an MCP key.
  * The dashboard has no sign-in, so a public tracker may only use simulated data.
- * simulator: {advance(minutes), reset()} returning the new simulated time, or null for real sources.
+ * simulator: {copy(from, id), advance(id, minutes), drop(id)} for simulated worlds, or null for real sources.
+ * Each visitor changes their own copy of the simulation. Real sources have one shared state.
  */
-export async function startTracker({ port, config, tokens, simulator = null, publicHost = null, mcpKey, prime = true }) {
+export async function startTracker({ port, config, tokens, simulator = null, publicHost = null, mcpKey, prime = true, copyLimit }) {
   if (publicHost && !simulator) throw new Error('The dashboard has no sign-in, so a public tracker can only run on simulated data');
   if (publicHost && !mcpKey) throw new Error('A public tracker needs MCP_KEY');
-  let now = simulator ? Date.parse(await simulator.reset()) : null;
   const connection = await connectAll(config, tokens);
   const address = publicHost ? `https://${publicHost}` : `http://127.0.0.1:${port}`;
+  const cookie = (value, age) => ({ 'set-cookie': `copy=${value}; Path=/; HttpOnly; SameSite=Lax${publicHost ? '; Secure' : ''}${age}` });
 
-  let api, tools;
-  const build = async () => {
-    const tracker = new Tracker({ connectors: connection, clock: () => now ?? Date.now() });
+  let copies = null;
+  let shared = null;
+  if (simulator) {
+    copies = new Copies({ connection, simulator, limit: copyLimit });
+    await copies.start({ prime });
+  } else {
+    const own = connection.as(null);
+    const tracker = new Tracker({ connectors: own, clock: Date.now });
     await tracker.refresh();
-    const move = simulator && { advance: async minutes => { now = Date.parse(await simulator.advance(minutes)); }, reset: async () => { now = Date.parse(await simulator.reset()); await build(); } };
-    api = new Api({ tracker, connection, simulator: move });
-    tools = publicTools(tracker, connection);
+    shared = { tracker, connection: own, api: new Api({ tracker, connection: own }) };
+  }
+  const { sources } = (copies?.opening ?? shared).connection;
+  const tools = publicTools(sources, code => (copies ? copies.find(code) : shared), { copies: !!copies });
+  const timer = shared && setInterval(() => shared.tracker.refresh(), 5 * 60000);
+
+  /** Run one dashboard request on the visitor's own copy, or on the opening state if they have changed nothing yet. */
+  const operate = async (req, method, args) => {
+    if (shared) return { body: await shared.api[method](args) };
+    const id = req.headers.cookie?.match(/(?:^|;\s*)copy=(\w+)/)?.[1];
+    const mine = id && copies.get(id);
+    if (id && !mine?.api) {
+      // The server restarted, or the copy made room for someone else's.
+      const message = 'Your copy of the demo has ended, so this is the opening state again';
+      if (CHANGES.has(method) && method !== 'reset') throw Object.assign(new Error(message), { status: 409, headers: cookie('', '; Max-Age=0') });
+      if (method === 'state') return { body: { ...await copies.opening.api.state(args), notice: message }, headers: cookie('', '; Max-Age=0') };
+    }
+    if (mine?.api && method !== 'state') mine.used = Date.now(); // the page asks for state by itself, so that does not count as use
+    if (!CHANGES.has(method)) return { body: await (mine?.api ? mine : copies.opening).api[method](args) };
+    const copy = mine?.api ? mine : await copies.create();
+    return { body: await copies.change(copy, method, args).catch(error => { throw Object.assign(error, { headers: cookie(copy.id, '') }); }), headers: cookie(copy.id, '') };
   };
-  await build();
-  if (simulator && prime) await api.prime();
-  const timer = simulator ? null : setInterval(() => api.tracker.refresh(), 5 * 60000);
 
   const app = http.createServer(async (req, res) => {
     const send = (code, body, headers = {}) => res.writeHead(code, { ...HEADERS, 'content-type': 'application/json', ...headers }).end(JSON.stringify(body));
@@ -62,7 +84,7 @@ export async function startTracker({ port, config, tokens, simulator = null, pub
         const method = pathname.slice(5);
         if (!METHODS.includes(method)) return send(404, { error: 'Not found' });
         const args = await readJson(req);
-        try { return send(200, await api[method](args)); } catch (error) { return send(400, { error: error.message }); }
+        try { const { body, headers } = await operate(req, method, args); return send(200, body, headers); } catch (error) { return send(error.status ?? 400, { error: error.message }, error.headers); }
       }
 
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, { error: 'Use GET' });
@@ -77,5 +99,5 @@ export async function startTracker({ port, config, tokens, simulator = null, pub
     }
   });
   await new Promise((resolve, reject) => { app.once('error', reject); app.listen(port, publicHost ? '0.0.0.0' : '127.0.0.1', resolve); });
-  return { app, address, get api() { return api; }, close: async () => { clearInterval(timer); await new Promise(r => { app.close(r); app.closeAllConnections(); }); await connection.close(); } };
+  return { app, address, copies, close: async () => { clearInterval(timer); await new Promise(r => { app.close(r); app.closeAllConnections(); }); await connection.close(); } };
 }

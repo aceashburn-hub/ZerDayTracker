@@ -34,7 +34,7 @@ This is a demo, not a product. It has not been connected to a real Azure, Wiz, D
 2. When the deploy ends, open the service's Environment page and copy `MCP_KEY`. The Claude app needs it.
 3. Open the service's address. The dashboard has no password, so anyone with the link can use it.
 
-Everyone shares one simulation. If another visitor has moved it on, choose "Restart at the alert" before you present.
+Each visitor gets their own copy of the simulation the first time they change something, so nobody can disturb your demo. A browser keeps its copy in a cookie that holds only a random ID. The free server holds 15 copies. When it is full, the copy that has been unused longest, for at least 10 minutes, makes room.
 
 The free server sleeps after 15 quiet minutes and takes about a minute to wake. It then starts the story again, so open it a few minutes before a meeting.
 
@@ -43,6 +43,8 @@ The free server sleeps after 15 quiet minutes and takes about a minute to wake. 
 1. In Claude, open [Connectors](https://claude.ai/customize/connectors), choose Add, then Add custom connector.
 2. Enter `https://<your service>.onrender.com/mcp`.
 3. Choose API key as the sign-in method, sent as "Authorization: Bearer", and paste `MCP_KEY`.
+
+Claude reads the opening state unless you tell it which copy to read. After your first click on the dashboard, open Connections and copy the sentence with your code, such as "Use demo copy K7QF2M." Begin the chat with it, and Claude sees what your dashboard shows.
 
 Questions to try:
 
@@ -63,7 +65,7 @@ Each source also has its own address, such as `/wiz/mcp` or `/azure/mcp`, with t
 3. **Approve and watch.** Approve the pilot, press Play, then approve the larger waves.
 4. **Why patches fail.** In Problems, open Claude's explanation of an unfamiliar error and request the fix.
 5. **A second zero-day.** Play on to December 10 at 16:00. The IIS flaw arrives a day into the event, with its own ranking and pilot.
-6. **Ask anything.** Ask in the Claude app. Its lookups appear under Connections.
+6. **Ask anything.** Give the Claude app your copy's code from Connections, then ask. Its lookups appear under Connections.
 7. **Real data.** Show CISA's live list at the bottom of the Overview.
 
 ## Run it on your computer
