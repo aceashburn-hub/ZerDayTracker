@@ -75,7 +75,7 @@ export async function startTracker({ port, config, tokens, simulator = null, pub
         if (!same(bearer(req), mcpKey)) return send(401, { error: 'Send the MCP key as "Authorization: Bearer <key>"' }, { 'www-authenticate': 'Bearer' });
         if (source !== null && !Object.hasOwn(tools.bySource, source)) return send(404, { error: 'Not found' });
         if (req.method !== 'POST') return send(405, { error: 'Use POST' }, { allow: 'POST' });
-        return await answer(req, res, await readJson(req), source === null ? trackerServer(tools.all) : toolServer(`zerdaytracker-${source}`, tools.bySource[source]));
+        return await answer(req, res, await readJson(req), source === null ? trackerServer(tools.all) : toolServer(`zerodaytracker-${source}`, tools.bySource[source]));
       }
 
       if (pathname.startsWith('/api/')) {
