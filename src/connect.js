@@ -3,10 +3,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Traffic } from './core/api.js';
 
-export const COPY = 'zerdaytracker/copy'; // tells the sample connectors which simulated world a call is about
+export const COPY = 'zerodaytracker/copy'; // tells the sample connectors which simulated world a call is about
 
 async function open(url, token) {
-  const client = new Client({ name: 'zerdaytracker', version: '1.0.0' });
+  const client = new Client({ name: 'zerodaytracker', version: '1.0.0' });
   await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers: token ? { authorization: `Bearer ${token}` } : {} } }));
   return client;
 }

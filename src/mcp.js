@@ -61,4 +61,4 @@ export function publicTools(sources, find, { copies }) {
   return { bySource, all: [...lookups, ...joined] };
 }
 
-export const trackerServer = tools => toolServer('zerdaytracker', tools, { instructions: INSTRUCTIONS });
+export const trackerServer = tools => toolServer('zerodaytracker', tools, { instructions: INSTRUCTIONS });

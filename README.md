@@ -28,7 +28,7 @@ This is a demo, not a product. It has not been connected to a real Azure, Wiz, D
 
 ## Host it for free
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/aceashburn-hub/ZerDayTracker)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/aceashburn-hub/ZeroDayTracker)
 
 1. Choose the button and sign in to Render with GitHub. The free plan needs no payment card. If a page asks for one, stop there and create the service by hand instead: New, Web Service, this repository, plan Free, build command `npm ci`, start command `npm start`. Then add `MCP_KEY` with a long random value.
 2. When the deploy ends, open the service's Environment page and copy `MCP_KEY`. The Claude app needs it.
